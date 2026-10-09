@@ -47,3 +47,24 @@ func TestScanner(t *testing.T) {
 		assertTokens(t, input, want)
 	})
 }
+
+func TestTokenPosition(t *testing.T) {
+	input := "a\n b"
+
+	s := New(input)
+
+	want := []token.Token{
+		{Type: token.IDENT, Lexeme: "a", Line: 1, Col: 1},
+		{Type: token.IDENT, Lexeme: "b", Line: 2, Col: 2},
+		{Type: token.EOF, Lexeme: "", Line: 2, Col: 3},
+	}
+
+	for i := range len(want) {
+		tok := s.NextToken()
+		if !(tok.Line == want[i].Line && tok.Col == want[i].Col) {
+			t.Errorf("expected token position of %v, to be (%v, %v): found (%v, %v)",
+				want[i].Lexeme, want[i].Line, want[i].Col, tok.Line, tok.Col)
+		}
+	}
+
+}

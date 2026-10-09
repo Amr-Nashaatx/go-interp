@@ -117,8 +117,8 @@ func LookupIdent(text string) TokenType {
 type Token struct {
 	Type   TokenType
 	Lexeme string
-	// Literal any
-	// Line    int
+	Line   int
+	Col    int
 }
 
 // New builds a token. Lexeme is always the text the scanner actually consumed,

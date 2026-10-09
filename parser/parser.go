@@ -21,9 +21,10 @@ type TokenSource interface {
 }
 
 type Parser struct {
-	src      TokenSource
-	next     *token.Token
-	strategy Strategy
+	src       TokenSource
+	next      *token.Token
+	strategy  Strategy
+	errorList ErrorList
 }
 
 func New(src TokenSource, s Strategy) *Parser {
@@ -40,6 +41,19 @@ func (p *Parser) consume() *token.Token {
 	return prev
 }
 
+// describe renders a token for the "found ..." part of an error message: its
+// quoted lexeme, or "end of input" for EOF, whose lexeme is empty.
+func describe(t *token.Token) string {
+	if t.Type == token.EOF {
+		return "end of input"
+	}
+	return fmt.Sprintf("%q", t.Lexeme)
+}
+
+func (p *Parser) fail(msg string) {
+	panic(&Error{Line: p.next.Line, Col: p.next.Col, Msg: msg})
+}
+
 func (p *Parser) check(t token.TokenType) bool {
 	if p.peek().Type == t {
 		return true
@@ -50,29 +64,50 @@ func (p *Parser) check(t token.TokenType) bool {
 func (p *Parser) require(t token.TokenType) *token.Token {
 	tok := p.peek()
 	if tok.Type != t {
-		panic(fmt.Sprintf("Invalid token: expected %v, found %v", t, tok))
+		p.fail(fmt.Sprintf("expected %v, found %v", t, describe(tok)))
 	}
 	return p.consume()
 }
 
-func (p *Parser) ParseExpression() ast.Expression {
-	exp := p.strategy.expression(p)
-	if !p.check(token.EOF) {
-		panic(fmt.Sprintf("source did not end properly, found %v", p.peek().Lexeme))
+func (p *Parser) synchronise() {
+	last := p.consume()
+	for !p.check(token.EOF) {
+		if last.Type == token.SEMICOLON {
+			return
+		}
+		if p.check(token.LET) || p.check(token.RETURN) || p.check(token.L_CURL_BRACE) || p.check(token.R_CURL_BRACE) {
+			return
+		}
+		last = p.consume()
 	}
-	return exp
 }
 
-func (p *Parser) ParseProgram() *ast.Program {
+func (p *Parser) ParseProgram() (*ast.Program, error) {
 	prog := &ast.Program{}
 	for !p.check(token.EOF) {
-		prog.Statements = append(prog.Statements, p.statement())
+		stmt := p.statement()
+		if stmt != nil {
+			prog.Statements = append(prog.Statements, stmt)
+		}
 	}
-	return prog
+	return prog, p.errorList.Err()
 }
 
-func (p *Parser) statement() ast.Statement {
+func (p *Parser) statement() (s ast.Statement) {
 	tok := p.peek()
+	defer func() {
+		r := recover()
+		if r == nil {
+			return
+		}
+		if _, ok := r.(*Error); !ok { // r is not of our Error type, repanic
+			panic(r)
+		}
+
+		p.errorList = append(p.errorList, r.(*Error))
+		p.synchronise()
+		s = nil
+	}()
 	switch tok.Type {
 	case token.LET:
 		return p.letStatement()
@@ -113,7 +148,10 @@ func (p *Parser) block() ast.Statement {
 	blk := ast.Block{Token: tok}
 
 	for !p.check(token.EOF) && !p.check(token.R_CURL_BRACE) {
-		blk.Add(p.statement())
+		stmt := p.statement()
+		if stmt != nil {
+			blk.Add(stmt)
+		}
 	}
 
 	p.require(token.R_CURL_BRACE)

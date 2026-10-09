@@ -89,16 +89,13 @@ func (p *pratt) parsePrefix(pars *Parser) ast.Expression {
 	} else if pars.check(token.LEFT_PAREN) {
 		pars.consume()
 		exp := p.expression(pars)
-		if !pars.check(token.RIGHT_PAREN) {
-			panic("Invalid syntax expected a ')'")
-		}
-		pars.consume()
+		pars.require(token.RIGHT_PAREN)
 		return exp
 	} else if pars.check(token.NEGATE) || pars.check(token.MINUS) {
 		tok := pars.consume()
 		return &ast.PrefixExpression{Token: tok, Operator: tok.Lexeme, Right: p.parseExpression(pars, 9)}
 	} else {
-		panic(fmt.Sprintf("can not parse %v", pars.consume().Lexeme))
+		panic(&Error{Line: pars.next.Line, Col: pars.next.Col, Msg: "expected an expression, found " + describe(pars.next)})
 	}
 
 }
