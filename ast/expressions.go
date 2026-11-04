@@ -23,7 +23,7 @@ func (id *Identifier) String() string {
 // ----------------------------
 type NumberLiteral struct {
 	Token *token.Token
-	Value float32
+	Value float64
 }
 
 func (nl *NumberLiteral) expressionNode() {}
@@ -32,7 +32,7 @@ func (nl *NumberLiteral) Anchor() *token.Token {
 	return nl.Token
 }
 func (nl *NumberLiteral) String() string {
-	return strconv.FormatFloat(float64(nl.Value), 'f', -1, 32)
+	return strconv.FormatFloat(nl.Value, 'f', -1, 64)
 }
 
 // ----------------------------

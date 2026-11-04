@@ -14,7 +14,7 @@ func (d *descent) primary(pars *Parser) ast.Expression {
 	if pars.check(token.NUMBER) {
 		t := pars.consume()
 		n, _ := strconv.ParseFloat(t.Lexeme, 32)
-		return &ast.NumberLiteral{Token: t, Value: float32(n)}
+		return &ast.NumberLiteral{Token: t, Value: n}
 	} else if pars.check(token.IDENT) {
 		t := pars.consume()
 		return &ast.Identifier{Token: t, Name: t.Lexeme}

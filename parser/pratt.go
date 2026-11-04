@@ -80,8 +80,8 @@ func (p *pratt) bindingPower(opType string) (int, int) {
 func (p *pratt) parsePrefix(pars *Parser) ast.Expression {
 	if pars.check(token.NUMBER) {
 		tok := pars.consume()
-		n, _ := strconv.ParseFloat(tok.Lexeme, 32)
-		return &ast.NumberLiteral{Token: tok, Value: float32(n)}
+		n, _ := strconv.ParseFloat(tok.Lexeme, 64)
+		return &ast.NumberLiteral{Token: tok, Value: n}
 
 	} else if pars.check(token.IDENT) {
 		tok := pars.consume()

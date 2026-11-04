@@ -22,7 +22,7 @@ var (
 )
 
 func num(lexeme string, v float32) *NumberLiteral {
-	return &NumberLiteral{Token: token.New(token.NUMBER, lexeme), Value: v}
+	return &NumberLiteral{Token: token.New(token.NUMBER, lexeme), Value: float64(v)}
 }
 
 func infix(t token.TokenType, op string, left, right Expression) *InfixExpression {
