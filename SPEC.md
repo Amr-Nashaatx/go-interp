@@ -223,8 +223,9 @@ How to read it:
 
 ## 6. Expressions
 
-Operands are evaluated left to right, before the operator is applied. A call evaluates the function
-first, then its arguments from left to right.
+Operands are evaluated left to right, before the operator is applied. Both operands are evaluated
+before either is checked, so `true + (1 + false)` reports the inner `+`, not the outer one. A call
+evaluates the function first, then its arguments from left to right.
 
 | Operator | Operands | Result |
 |---|---|---|
@@ -331,11 +332,15 @@ bytes.
 | Resolution error (planned) | after parsing, before running | the program doesn't run. Example: reading a variable in its own initialiser, `{ let a = a; }` |
 | Runtime error | while running | the first one stops the program |
 
-A runtime error points at the token that caused it, such as the operator in `1 + true`:
+A runtime error points at the token that caused it, such as the operator in `1 + true`. Type names
+in messages are the lowercase names from [Types and values](#5-types-and-values):
 
 ```
 1 + true;
 // 1:3: expected two numbers for +, found number and boolean
+
+-null;
+// 1:1: expected a number for -, found null
 ```
 
 ## 12. Running a program (planned)
@@ -391,8 +396,8 @@ print(reduce(big, fn(a, b) { return a + b; }, 0));   // 50
 | Part | Status |
 |---|---|
 | Scanner, parser, syntax errors | Built |
-| Number, boolean and null values | In progress |
-| Tree-walking interpreter: expressions, `true` `false` `null`, runtime errors, REPL | Next |
+| Number, boolean and null values | Built |
+| Tree-walking interpreter: expressions, `true` `false` `null`, runtime errors, REPL | In progress |
 | Variables and scope, then `if` `while` `&&` `\|\|` | Planned |
 | Functions, then closures | Planned |
 | Strings, arrays, hashes, builtins | Planned |

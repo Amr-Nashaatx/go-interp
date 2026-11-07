@@ -43,6 +43,7 @@ const (
 	FUNC     TokenType = "FUNC"
 	TRUE     TokenType = "TRUE"
 	FALSE    TokenType = "FALSE"
+	NULL     TokenType = "NULL"
 	IFCOND   TokenType = "IFCOND"
 	ELSECOND TokenType = "ELSECOND"
 	RETURN   TokenType = "RETURN"
@@ -91,6 +92,7 @@ var keywords = map[string]TokenType{
 	"fn":     FUNC,
 	"true":   TRUE,
 	"false":  FALSE,
+	"null":   NULL,
 	"if":     IFCOND,
 	"else":   ELSECOND,
 	"return": RETURN,

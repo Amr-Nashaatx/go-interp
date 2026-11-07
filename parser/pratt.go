@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/Amr-Nashaatx/go-interp/ast"
+	"github.com/Amr-Nashaatx/go-interp/diag"
 	"github.com/Amr-Nashaatx/go-interp/token"
 )
 
@@ -83,6 +84,14 @@ func (p *pratt) parsePrefix(pars *Parser) ast.Expression {
 		n, _ := strconv.ParseFloat(tok.Lexeme, 64)
 		return &ast.NumberLiteral{Token: tok, Value: n}
 
+	} else if pars.check(token.NULL) {
+		return &ast.NullLiteral{Token: pars.consume()}
+	} else if pars.check(token.TRUE) || pars.check(token.FALSE) {
+		tok := pars.consume()
+		if tok.Lexeme == "true" {
+			return &ast.BooleanLiteral{Token: tok, Value: true}
+		}
+		return &ast.BooleanLiteral{Token: tok, Value: false}
 	} else if pars.check(token.IDENT) {
 		tok := pars.consume()
 		return &ast.Identifier{Token: tok, Name: tok.Lexeme}
@@ -95,7 +104,7 @@ func (p *pratt) parsePrefix(pars *Parser) ast.Expression {
 		tok := pars.consume()
 		return &ast.PrefixExpression{Token: tok, Operator: tok.Lexeme, Right: p.parseExpression(pars, 9)}
 	} else {
-		panic(&Error{Line: pars.next.Line, Col: pars.next.Col, Msg: "expected an expression, found " + describe(pars.next)})
+		panic(&diag.Error{Line: pars.next.Line, Col: pars.next.Col, Msg: "expected an expression, found " + describe(pars.next)})
 	}
 
 }

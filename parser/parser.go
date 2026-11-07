@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Amr-Nashaatx/go-interp/ast"
+	"github.com/Amr-Nashaatx/go-interp/diag"
 	"github.com/Amr-Nashaatx/go-interp/token"
 )
 
@@ -24,7 +25,7 @@ type Parser struct {
 	src       TokenSource
 	next      *token.Token
 	strategy  Strategy
-	errorList ErrorList
+	errorList diag.ErrorList
 }
 
 func New(src TokenSource, s Strategy) *Parser {
@@ -51,7 +52,7 @@ func describe(t *token.Token) string {
 }
 
 func (p *Parser) fail(msg string) {
-	panic(&Error{Line: p.next.Line, Col: p.next.Col, Msg: msg})
+	panic(&diag.Error{Line: p.next.Line, Col: p.next.Col, Msg: msg})
 }
 
 func (p *Parser) check(t token.TokenType) bool {
@@ -100,11 +101,11 @@ func (p *Parser) statement() (s ast.Statement) {
 		if r == nil {
 			return
 		}
-		if _, ok := r.(*Error); !ok { // r is not of our Error type, repanic
+		if _, ok := r.(*diag.Error); !ok { // r is not of our Error type, repanic
 			panic(r)
 		}
 
-		p.errorList = append(p.errorList, r.(*Error))
+		p.errorList = append(p.errorList, r.(*diag.Error))
 		p.synchronise()
 		s = nil
 	}()

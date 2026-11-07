@@ -36,6 +36,38 @@ func (nl *NumberLiteral) String() string {
 }
 
 // ----------------------------
+type NullLiteral struct {
+	Token *token.Token
+}
+
+func (null *NullLiteral) expressionNode() {}
+
+func (null *NullLiteral) Anchor() *token.Token {
+	return null.Token
+}
+func (null *NullLiteral) String() string {
+	return "null"
+}
+
+// ----------------------------
+type BooleanLiteral struct {
+	Token *token.Token
+	Value bool
+}
+
+func (b *BooleanLiteral) expressionNode() {}
+
+func (b *BooleanLiteral) Anchor() *token.Token {
+	return b.Token
+}
+func (b *BooleanLiteral) String() string {
+	if b.Value {
+		return "true"
+	}
+	return "false"
+}
+
+// ----------------------------
 type PrefixExpression struct {
 	Token    *token.Token
 	Operator string
