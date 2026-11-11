@@ -140,6 +140,22 @@ func (p *Parser) returnStatement() ast.Statement {
 func (p *Parser) expressionStatement() ast.Statement {
 	tok := p.peek()
 	expr := p.strategy.expression(p)
+	/* if an assign operator follows:
+	1- if the parsed expression is of *ast.Identifier type
+	2- consume the "="
+	3- parse the right value expression
+	4- require ";" and return AssignStatement
+	*/
+	if p.check(token.ASSIGN) {
+		ident, ok := expr.(*ast.Identifier)
+		if !ok {
+			p.fail(fmt.Sprintf("cannot assign to %v", expr))
+		}
+		p.require(token.ASSIGN)
+		assignVal := p.strategy.expression(p)
+		p.require(token.SEMICOLON)
+		return &ast.AssignStatement{Target: ident, Value: assignVal}
+	}
 	p.require(token.SEMICOLON)
 	return &ast.ExpressionStatement{Token: tok, Value: expr}
 }

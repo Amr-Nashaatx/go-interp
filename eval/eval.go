@@ -8,42 +8,32 @@ import (
 	"github.com/Amr-Nashaatx/go-interp/value"
 )
 
-func Run(prog *ast.Program) (v value.Value, e error) {
-	defer func() {
-		r := recover()
-		if r == nil {
-			return
-		}
-		if ee, ok := r.(*diag.Error); ok {
-			v = value.Null // optional: make the value explicit on error
-			e = ee
-			return
-		}
-		panic(r)
-	}()
-
-	result := value.Null
-	for _, stmt := range prog.Statements {
-		result = exec(stmt)
-	}
-
-	return result, nil
-}
-
-func exec(s ast.Statement) value.Value {
+func exec(s ast.Statement, env *environment) value.Value {
 	switch stmt := s.(type) {
+	case *ast.LetStatement:
+		val := eval(stmt.Value, env)
+		env.define(stmt.Name, val)
+		return value.Null
 	case *ast.ExpressionStatement:
-		return eval(stmt.Value)
+		return eval(stmt.Value, env)
+	case *ast.AssignStatement:
+		val := eval(stmt.Value, env)
+		ok := env.assign(stmt.Target.Name, val)
+		if !ok {
+			panic(&diag.Error{Line: stmt.Anchor().Line, Col: stmt.Anchor().Col, Msg: fmt.Sprintf("undefined variable %v", stmt.Target.Name)})
+		}
+		return value.Null
 	case *ast.Block:
+		inner := env.inner()
 		for _, innerStmt := range stmt.Statements {
-			exec(innerStmt)
+			exec(innerStmt, inner)
 		}
 		return value.Null
 	}
 	panic(fmt.Sprintf("internal error: eval: unhandled %T", s))
 }
 
-func eval(e ast.Expression) value.Value {
+func eval(e ast.Expression, env *environment) value.Value {
 	switch e := e.(type) {
 	case *ast.NumberLiteral:
 		return value.WrapNum(e.Value)
@@ -55,16 +45,23 @@ func eval(e ast.Expression) value.Value {
 		}
 		return value.False
 
+	case *ast.Identifier:
+		v, ok := env.get(e.Name)
+		if !ok {
+			panic(formatErr(e, fmt.Sprintf("undefined variable %v", e.Name)))
+		}
+		return v
+
 	case *ast.PrefixExpression:
-		r := eval(e.Right)
+		r := eval(e.Right, env)
 		v, err := prefix(e.Operator, r)
 		if err != nil {
 			panic(formatErr(e, err.Error()))
 		}
 		return v
 	case *ast.InfixExpression:
-		l := eval(e.Left)
-		r := eval(e.Right)
+		l := eval(e.Left, env)
+		r := eval(e.Right, env)
 
 		v, err := infix(e.Operator, l, r)
 		if err != nil {

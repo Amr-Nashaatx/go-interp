@@ -1,6 +1,6 @@
-# Language spec
+# lavaCrypt spec
 
-What this language is, how it runs, and how every part of it behaves, including the parts not built
+What lavaCrypt is, how it runs, and how every part of it behaves, including the parts not built
 yet. It is informal on purpose: rules in plain words, with an example wherever one says it better.
 
 Anything not built yet is marked **(planned)**. A planned rule is a proposal until it is built,
@@ -136,7 +136,7 @@ more", "one or more" and "optional". Rules marked `(planned)` aren't built yet.
 program     → statement* EOF ;
 
 statement   → letStmt
-            | assignStmt                                     (planned)
+            | assignStmt
             | ifStmt                                         (planned)
             | whileStmt                                      (planned)
             | returnStmt
@@ -144,7 +144,8 @@ statement   → letStmt
             | exprStmt ;
 
 letStmt     → "let" IDENT "=" expression ";" ;
-assignStmt  → IDENT "=" expression ";" ;                     (planned)
+assignStmt  → target "=" expression ";" ;
+target      → IDENT | "(" target ")" ;
 ifStmt      → "if" expression block
               ( "else" ( ifStmt | block ) )? ;               (planned)
 whileStmt   → "while" expression block ;                     (planned)
@@ -245,10 +246,14 @@ a boolean with a number.
 
 ## 7. Statements and scope
 
-- **`let name = value;`** evaluates `value`, then creates `name` in the current block.
-- **`name = value;`** (planned) changes the nearest enclosing variable with that name. Assigning to
-  a name that was never declared is a runtime error.
-- **Reading a name** that was never declared is a runtime error.
+- **`let name = value;`** evaluates `value`, then creates `name` in the current block. If the block
+  already has a `name`, the new one replaces it, so `let a = 1; let a = 2;` is allowed. That keeps
+  the REPL convenient.
+- **`name = value;`** evaluates `value`, then changes the nearest enclosing variable with
+  that name. It never creates a variable: assigning to a name with no variable in scope is a
+  runtime error. Only a name can be assigned to, and parentheses around it are allowed: `(x) = 1;`
+  assigns `x`.
+- **Reading a name** with no variable in scope is a runtime error.
 - **A block** `{ … }` runs its statements in a new scope. A `let` inside it shadows any outer
   variable with the same name until the block ends.
 - **Scope is lexical:** what a name refers to depends on where the code is written, not on who calls
@@ -341,7 +346,17 @@ in messages are the lowercase names from [Types and values](#5-types-and-values)
 
 -null;
 // 1:1: expected a number for -, found null
+
+{ let y = 1; } y;
+// 1:16: undefined variable y
 ```
+
+Reading or assigning a name with no variable in scope reports `undefined variable <name>`, at the
+name.
+
+Assigning to anything other than a name is a syntax error. It is reported at the `=` as
+`cannot assign to <target>`, with the target written the way the parser read it: `x + 1 = 2;`
+reports `1:7: cannot assign to (x + 1)`.
 
 ## 12. Running a program (planned)
 
@@ -397,8 +412,9 @@ print(reduce(big, fn(a, b) { return a + b; }, 0));   // 50
 |---|---|
 | Scanner, parser, syntax errors | Built |
 | Number, boolean and null values | Built |
-| Tree-walking interpreter: expressions, `true` `false` `null`, runtime errors, REPL | In progress |
-| Variables and scope, then `if` `while` `&&` `\|\|` | Planned |
+| Tree-walking interpreter: expressions, `true` `false` `null`, runtime errors, REPL | Built |
+| Variables, assignment and block scope | Built |
+| `if` `while` `&&` `\|\|` | Planned |
 | Functions, then closures | Planned |
 | Strings, arrays, hashes, builtins | Planned |
 | Resolver | Planned |
@@ -414,11 +430,12 @@ programs run, never what they mean.
 Each one has a proposed answer, and the sections above use it. Change any of them, and update the
 sections to match.
 
-1. **Name and file extension.** The language doesn't have a name yet.
+1. **File extension.** The language is named lavaCrypt. Its source files don't have an extension
+   yet.
 2. **What `&&` and `||` return.** Proposed: always `true` or `false`. The alternative is to return
    whichever operand decided the result, which makes `name || "anonymous"` work.
-3. **`let` twice in the same block.** Proposed: allowed, and the second replaces the first, which
-   keeps the REPL convenient. The alternative is to make it an error, which catches typos.
+3. **`let` twice in the same block.** Settled: allowed, and the second replaces the first. See
+   [Statements and scope](#7-statements-and-scope).
 4. **Arrays.** Proposed: they never change, and `push` returns a new array. The alternative is
    arrays that change, with `a[i] = x;` and a `push` that modifies the array in place.
 5. **`==` on arrays and hashes.** Proposed: identity (the same object). The alternative is equal

@@ -14,9 +14,15 @@ type valueCase struct {
 	want string
 }
 
-// run parses src with the Pratt strategy and runs it. A panic fails the row
-// instead of stopping the whole test binary.
+// run parses src with the Pratt strategy and runs it on a fresh interpreter.
 func run(t *testing.T, src string) (string, error) {
+	t.Helper()
+	return runOn(t, eval.New(), src)
+}
+
+// runOn parses src with the Pratt strategy and runs it on in. A panic fails the
+// row instead of stopping the whole test binary.
+func runOn(t *testing.T, in *eval.Interpreter, src string) (string, error) {
 	t.Helper()
 	defer func() {
 		if r := recover(); r != nil {
@@ -27,7 +33,7 @@ func run(t *testing.T, src string) (string, error) {
 	if err != nil {
 		t.Fatalf("parse error: %v", err)
 	}
-	v, err := eval.Run(prog)
+	v, err := in.Run(prog)
 	return v.String(), err
 }
 

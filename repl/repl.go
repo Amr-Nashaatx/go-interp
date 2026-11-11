@@ -13,6 +13,7 @@ import (
 
 func RunRepl(r io.Reader) {
 	scanner := bufio.NewScanner(r)
+	interp := eval.New()
 
 	for fmt.Printf(">>"); scanner.Scan(); fmt.Printf(">>") {
 		line := scanner.Text()
@@ -23,7 +24,7 @@ func RunRepl(r io.Reader) {
 			continue
 		}
 
-		v, err := eval.Run(prog)
+		v, err := interp.Run(prog)
 		if err != nil {
 			fmt.Println(err)
 			continue

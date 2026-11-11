@@ -31,6 +31,28 @@ func (ls *LetStatement) String() string {
 	return builder.String()
 }
 
+// AssignStatement is anchored at its target's token. The target is a place to
+// store into, so the evaluator never evaluates it as a read.
+type AssignStatement struct {
+	Target *Identifier
+	Value  Expression
+}
+
+func (assign *AssignStatement) statementNode() {}
+func (assign *AssignStatement) Anchor() *token.Token {
+	return assign.Target.Token
+}
+func (assign *AssignStatement) String() string {
+	var builder strings.Builder
+
+	builder.WriteString(assign.Target.Name)
+	builder.WriteString(" = ")
+	builder.WriteString(assign.Value.String())
+	builder.WriteString(";")
+
+	return builder.String()
+}
+
 type ReturnStatement struct {
 	Token *token.Token
 	Value Expression
