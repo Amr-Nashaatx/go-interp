@@ -122,7 +122,7 @@ abstract syntax tree (AST)
 | `IDENT` | an ASCII letter or `_`, then any mix of letters, digits and `_`. Case matters |
 | `NUMBER` | digits, optionally followed by `.` and more digits: `0`, `42`, `3.14`. No leading or trailing dot and no exponent. A minus sign is an operator, not part of the number |
 | `STRING` (planned) | text in double quotes, with the escapes `\"` `\\` `\n` `\t` |
-| keywords | `let` `fn` `if` `else` `while` `return` `true` `false` `null`; planned: `for` |
+| keywords | `let` `fn` `if` `else` `while` `for` `return` `true` `false` `null` |
 | operators | `+ - * / ! = == != < > <= >= && \|\|` |
 | punctuation | `( ) { } , ;`; planned: `[ ] :` |
 
@@ -139,7 +139,7 @@ statement   → letStmt
             | assignStmt
             | ifStmt
             | whileStmt
-            | forStmt                                        (planned)
+            | forStmt
             | returnStmt
             | block
             | exprStmt ;
@@ -150,9 +150,9 @@ target      → IDENT | "(" target ")" ;
 ifStmt      → "if" expression block
               ( "else" ( ifStmt | block ) )? ;
 whileStmt   → "while" expression block ;
-forStmt     → "for" forInit? ";" expression? ";" simple? block ; (planned)
-forInit     → "let" IDENT "=" expression | simple ;          (planned)
-simple      → target "=" expression | expression ;           (planned)
+forStmt     → "for" forInit? ";" expression? ";" simple? block ;
+forInit     → "let" IDENT "=" expression | simple ;
+simple      → target "=" expression | expression ;
 returnStmt  → "return" expression ";" ;
 block       → "{" statement* "}" ;
 exprStmt    → expression ";" ;
@@ -267,14 +267,14 @@ a boolean with a number.
   is evaluated before every iteration, in the scope around the loop. Each iteration runs the block
   afresh, in a new scope, so a `let` in the body lasts for one iteration only. There is no
   `break` or `continue`. To leave a loop early, return from the function.
-- **`for init; cond; update { … }`** (planned) runs `init` once, in a new scope around the loop.
+- **`for init; cond; update { … }`** runs `init` once, in a new scope around the loop.
   Then, for as long as `cond` is truthy, it runs the block and then `update`, both inside that
   scope. The block gets a new scope each iteration, as in `while`, and `update` runs beside it,
   not inside it. Any clause may be empty, and a missing `cond` is `true`. Both `;` are required:
   `for cond { … }` is spelled `while`. The loop variable is one variable for the whole loop.
   Whether closures should get one per iteration, as in Go 1.22, is decided when closures arrive.
 - **An expression statement** evaluates the expression and discards the result. In the REPL, the
-  result is shown, and (planned) the last expression statement on a line may leave out its `;`.
+  result is shown, and the last expression statement on a line may leave out its `;`.
   Nothing else may, and files always need it.
 - Statements produce no value, and that includes blocks, `if`, `while` and `for`.
 
@@ -427,7 +427,7 @@ print(reduce(big, fn(a, b) { return a + b; }, 0));   // 50
 | Tree-walking interpreter: expressions, `true` `false` `null`, runtime errors, REPL | Built |
 | Variables, assignment and block scope | Built |
 | `if` `while` `&&` `\|\|` | Built |
-| `for`, and the REPL's optional final `;` | Planned |
+| `for`, and the REPL's optional final `;` | Built |
 | Functions, then closures | Planned |
 | Strings, arrays, hashes, builtins | Planned |
 | Resolver | Planned |
