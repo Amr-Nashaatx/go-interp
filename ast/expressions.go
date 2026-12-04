@@ -114,3 +114,28 @@ func (ie *InfixExpression) String() string {
 
 	return builder.String()
 }
+
+// ----------------------------------
+type LogicalExpression struct {
+	Token    *token.Token
+	Operator string
+	Left     Expression
+	Right    Expression
+}
+
+func (le *LogicalExpression) expressionNode() {}
+
+func (le *LogicalExpression) Anchor() *token.Token {
+	return le.Token
+}
+func (le *LogicalExpression) String() string {
+	var builder strings.Builder
+
+	builder.WriteString("(")
+	builder.WriteString(le.Left.String())
+	builder.WriteString(" " + le.Operator + " ")
+	builder.WriteString(le.Right.String())
+	builder.WriteString(")")
+
+	return builder.String()
+}

@@ -37,6 +37,8 @@ const (
 	NOT_EQ TokenType = "NOT_EQ"
 	GTE    TokenType = "GTE"
 	LTE    TokenType = "LTE"
+	AND    TokenType = "AND"
+	OR     TokenType = "OR"
 
 	// Keywords.
 	LET      TokenType = "LET"
@@ -45,8 +47,10 @@ const (
 	FALSE    TokenType = "FALSE"
 	NULL     TokenType = "NULL"
 	IFCOND   TokenType = "IFCOND"
+	WHILE    TokenType = "WHILE"
 	ELSECOND TokenType = "ELSECOND"
 	RETURN   TokenType = "RETURN"
+	FOR      TokenType = "FOR"
 
 	// Literals and control.
 	IDENT  TokenType = "IDENT"
@@ -83,6 +87,8 @@ var symbols = map[string]TokenType{
 	"!=": NOT_EQ,
 	">=": GTE,
 	"<=": LTE,
+	"&&": AND,
+	"||": OR,
 }
 
 // keywords holds the reserved words. A word is scanned as an identifier first
@@ -94,6 +100,8 @@ var keywords = map[string]TokenType{
 	"false":  FALSE,
 	"null":   NULL,
 	"if":     IFCOND,
+	"for":    FOR,
+	"while":  WHILE,
 	"else":   ELSECOND,
 	"return": RETURN,
 }

@@ -26,8 +26,14 @@ type Parser struct {
 	next      *token.Token
 	strategy  Strategy
 	errorList diag.ErrorList
+
+	i bool
 }
 
+func (p *Parser) Interactive() *Parser {
+	p.i = true
+	return p
+}
 func New(src TokenSource, s Strategy) *Parser {
 	return &Parser{src: src, strategy: s, next: src.NextToken()}
 }
@@ -76,7 +82,9 @@ func (p *Parser) synchronise() {
 		if last.Type == token.SEMICOLON {
 			return
 		}
-		if p.check(token.LET) || p.check(token.RETURN) || p.check(token.L_CURL_BRACE) || p.check(token.R_CURL_BRACE) {
+		if p.check(token.LET) || p.check(token.RETURN) ||
+			p.check(token.L_CURL_BRACE) || p.check(token.R_CURL_BRACE) ||
+			p.check(token.WHILE) || p.check(token.IFCOND) || p.check(token.FOR) {
 			return
 		}
 		last = p.consume()
@@ -112,6 +120,12 @@ func (p *Parser) statement() (s ast.Statement) {
 	switch tok.Type {
 	case token.LET:
 		return p.letStatement()
+	case token.FOR:
+		return p.forStatement()
+	case token.IFCOND:
+		return p.ifStatement()
+	case token.WHILE:
+		return p.whileStatement()
 	case token.RETURN:
 		return p.returnStatement()
 	case token.L_CURL_BRACE:
@@ -121,13 +135,18 @@ func (p *Parser) statement() (s ast.Statement) {
 	}
 }
 
-func (p *Parser) letStatement() ast.Statement {
-	tok := p.consume() // the LET keyword
+func (p *Parser) let() ast.Statement {
+	tok := p.consume()
 	ident := p.require(token.IDENT)
 	p.require(token.ASSIGN)
 	value := p.strategy.expression(p)
-	p.require(token.SEMICOLON)
+
 	return &ast.LetStatement{Token: tok, Name: ident.Lexeme, Value: value}
+}
+func (p *Parser) letStatement() ast.Statement {
+	l := p.let()
+	p.require(token.SEMICOLON)
+	return l
 }
 
 func (p *Parser) returnStatement() ast.Statement {
@@ -137,15 +156,66 @@ func (p *Parser) returnStatement() ast.Statement {
 	return &ast.ReturnStatement{Token: tok, Value: value}
 }
 
-func (p *Parser) expressionStatement() ast.Statement {
+func (p *Parser) ifStatement() ast.Statement {
+	tok := p.consume()
+	cond := p.strategy.expression(p)
+	then := p.block()
+
+	var elseBranch ast.Statement
+
+	if p.peek().Type == token.ELSECOND {
+		p.consume()
+		if p.peek().Type == token.IFCOND {
+			elseBranch = p.ifStatement()
+		} else {
+			elseBranch = p.block()
+		}
+	}
+
+	return &ast.IfStatement{Token: tok, Cond: cond, Then: then, ElseBranch: elseBranch}
+}
+
+func (p *Parser) whileStatement() ast.Statement {
+	tok := p.consume()
+	cond := p.strategy.expression(p)
+	body := p.block()
+
+	return &ast.WhileStatement{Token: tok, Cond: cond, Body: body}
+}
+
+func (p *Parser) forStatement() ast.Statement {
+	anchor := p.consume()
+	var init ast.Statement
+	// parse init
+	if p.check(token.SEMICOLON) {
+		p.consume() // ;
+		init = nil
+	} else {
+		init = p.statement()
+	}
+
+	var cond ast.Expression
+	if p.check(token.SEMICOLON) {
+		p.consume()
+		cond = nil
+	} else {
+		cond = p.strategy.expression(p)
+		p.require(token.SEMICOLON)
+	}
+
+	var update ast.Statement
+	if p.check(token.L_CURL_BRACE) {
+		update = nil
+	} else {
+		update = p.simple()
+	}
+
+	return &ast.ForStatement{Token: anchor, Init: init, Cond: cond, Update: update, Body: p.block()}
+}
+
+func (p *Parser) simple() ast.Statement {
 	tok := p.peek()
 	expr := p.strategy.expression(p)
-	/* if an assign operator follows:
-	1- if the parsed expression is of *ast.Identifier type
-	2- consume the "="
-	3- parse the right value expression
-	4- require ";" and return AssignStatement
-	*/
 	if p.check(token.ASSIGN) {
 		ident, ok := expr.(*ast.Identifier)
 		if !ok {
@@ -153,15 +223,23 @@ func (p *Parser) expressionStatement() ast.Statement {
 		}
 		p.require(token.ASSIGN)
 		assignVal := p.strategy.expression(p)
-		p.require(token.SEMICOLON)
 		return &ast.AssignStatement{Target: ident, Value: assignVal}
 	}
-	p.require(token.SEMICOLON)
 	return &ast.ExpressionStatement{Token: tok, Value: expr}
 }
+func (p *Parser) expressionStatement() ast.Statement {
+	s := p.simple()
+	// skip the ";" if the parsed statement is an expression and the i flag is on
+	_, ok := s.(*ast.ExpressionStatement)
+	if p.i && p.check(token.EOF) && ok {
+		return s
+	}
+	p.require(token.SEMICOLON)
+	return s
+}
 
-func (p *Parser) block() ast.Statement {
-	tok := p.consume() // {
+func (p *Parser) block() *ast.Block {
+	tok := p.require(token.L_CURL_BRACE)
 	blk := ast.Block{Token: tok}
 
 	for !p.check(token.EOF) && !p.check(token.R_CURL_BRACE) {

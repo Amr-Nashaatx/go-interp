@@ -122,8 +122,8 @@ abstract syntax tree (AST)
 | `IDENT` | an ASCII letter or `_`, then any mix of letters, digits and `_`. Case matters |
 | `NUMBER` | digits, optionally followed by `.` and more digits: `0`, `42`, `3.14`. No leading or trailing dot and no exponent. A minus sign is an operator, not part of the number |
 | `STRING` (planned) | text in double quotes, with the escapes `\"` `\\` `\n` `\t` |
-| keywords | `let` `fn` `if` `else` `return` `true` `false`; planned: `while` `null` |
-| operators | `+ - * / ! = == != < > <= >=`; planned: `&& \|\|` |
+| keywords | `let` `fn` `if` `else` `while` `return` `true` `false` `null`; planned: `for` |
+| operators | `+ - * / ! = == != < > <= >= && \|\|` |
 | punctuation | `( ) { } , ;`; planned: `[ ] :` |
 
 ## 4. Grammar
@@ -137,8 +137,9 @@ program     → statement* EOF ;
 
 statement   → letStmt
             | assignStmt
-            | ifStmt                                         (planned)
-            | whileStmt                                      (planned)
+            | ifStmt
+            | whileStmt
+            | forStmt                                        (planned)
             | returnStmt
             | block
             | exprStmt ;
@@ -147,15 +148,18 @@ letStmt     → "let" IDENT "=" expression ";" ;
 assignStmt  → target "=" expression ";" ;
 target      → IDENT | "(" target ")" ;
 ifStmt      → "if" expression block
-              ( "else" ( ifStmt | block ) )? ;               (planned)
-whileStmt   → "while" expression block ;                     (planned)
+              ( "else" ( ifStmt | block ) )? ;
+whileStmt   → "while" expression block ;
+forStmt     → "for" forInit? ";" expression? ";" simple? block ; (planned)
+forInit     → "let" IDENT "=" expression | simple ;          (planned)
+simple      → target "=" expression | expression ;           (planned)
 returnStmt  → "return" expression ";" ;
 block       → "{" statement* "}" ;
 exprStmt    → expression ";" ;
 
 expression  → or ;
-or          → and ( "||" and )* ;                            (planned)
-and         → equality ( "&&" equality )* ;                  (planned)
+or          → and ( "||" and )* ;
+and         → equality ( "&&" equality )* ;
 equality    → comparison ( ( "==" | "!=" ) comparison )* ;
 comparison  → term ( ( "<" | ">" | "<=" | ">=" ) term )* ;
 term        → factor ( ( "+" | "-" ) factor )* ;
@@ -169,7 +173,7 @@ arguments   → expression ( "," expression )* ;               (planned)
 primary     → NUMBER
             | IDENT
             | "(" expression ")"
-            | "true" | "false" | "null"                      (planned)
+            | "true" | "false" | "null"
             | STRING                                         (planned)
             | function                                       (planned)
             | array                                          (planned)
@@ -182,8 +186,7 @@ hash        → "{" ( pair ( "," pair )* )? "}" ;              (planned)
 pair        → expression ":" expression ;                    (planned)
 ```
 
-Until the planned rules are built, `expression` starts at `equality`, and `unary` goes straight to
-`primary`.
+Until calls and indexing are built, `unary` goes straight to `primary`.
 
 How to read it:
 
@@ -236,8 +239,8 @@ evaluates the function first, then its arguments from left to right.
 | `==` `!=` | any two values | a boolean, by the equality rule in [Types and values](#5-types-and-values) |
 | `-x` | a number | its negation |
 | `!x` | any value | `true` if `x` is falsy, otherwise `false` |
-| `a && b` (planned) | any two values | `false` if `a` is falsy, without evaluating `b`; otherwise whether `b` is truthy |
-| `a \|\| b` (planned) | any two values | `true` if `a` is truthy, without evaluating `b`; otherwise whether `b` is truthy |
+| `a && b` | any two values | `false` if `a` is falsy, without evaluating `b`; otherwise whether `b` is truthy |
+| `a \|\| b` | any two values | `true` if `a` is truthy, without evaluating `b`; otherwise whether `b` is truthy |
 | `f(args)` (planned) | a function | what the function returns |
 | `a[i]` (planned) | an array and a number, or a hash and a key | the element, or the value for that key |
 
@@ -258,13 +261,22 @@ a boolean with a number.
   variable with the same name until the block ends.
 - **Scope is lexical:** what a name refers to depends on where the code is written, not on who calls
   it.
-- **`if cond { … } else { … }`** (planned) runs the first block if `cond` is truthy, and the
+- **`if cond { … } else { … }`** runs the first block if `cond` is truthy, and the
   `else` block otherwise.
-- **`while cond { … }`** (planned) runs the block for as long as `cond` is truthy. There is no
-  `for`, `break` or `continue`. To leave a loop early, return from the function.
+- **`while cond { … }`** runs the block for as long as `cond` is truthy. The condition
+  is evaluated before every iteration, in the scope around the loop. Each iteration runs the block
+  afresh, in a new scope, so a `let` in the body lasts for one iteration only. There is no
+  `break` or `continue`. To leave a loop early, return from the function.
+- **`for init; cond; update { … }`** (planned) runs `init` once, in a new scope around the loop.
+  Then, for as long as `cond` is truthy, it runs the block and then `update`, both inside that
+  scope. The block gets a new scope each iteration, as in `while`, and `update` runs beside it,
+  not inside it. Any clause may be empty, and a missing `cond` is `true`. Both `;` are required:
+  `for cond { … }` is spelled `while`. The loop variable is one variable for the whole loop.
+  Whether closures should get one per iteration, as in Go 1.22, is decided when closures arrive.
 - **An expression statement** evaluates the expression and discards the result. In the REPL, the
-  result is shown.
-- Statements produce no value, and that includes blocks, `if` and `while`.
+  result is shown, and (planned) the last expression statement on a line may leave out its `;`.
+  Nothing else may, and files always need it.
+- Statements produce no value, and that includes blocks, `if`, `while` and `for`.
 
 ```
 let x = 1;
@@ -414,7 +426,8 @@ print(reduce(big, fn(a, b) { return a + b; }, 0));   // 50
 | Number, boolean and null values | Built |
 | Tree-walking interpreter: expressions, `true` `false` `null`, runtime errors, REPL | Built |
 | Variables, assignment and block scope | Built |
-| `if` `while` `&&` `\|\|` | Planned |
+| `if` `while` `&&` `\|\|` | Built |
+| `for`, and the REPL's optional final `;` | Planned |
 | Functions, then closures | Planned |
 | Strings, arrays, hashes, builtins | Planned |
 | Resolver | Planned |
@@ -432,7 +445,7 @@ sections to match.
 
 1. **File extension.** The language is named lavaCrypt. Its source files don't have an extension
    yet.
-2. **What `&&` and `||` return.** Proposed: always `true` or `false`. The alternative is to return
+2. **What `&&` and `||` return.** Settled: always `true` or `false`. The alternative was to return
    whichever operand decided the result, which makes `name || "anonymous"` work.
 3. **`let` twice in the same block.** Settled: allowed, and the second replaces the first. See
    [Statements and scope](#7-statements-and-scope).

@@ -18,7 +18,7 @@ func RunRepl(r io.Reader) {
 	for fmt.Printf(">>"); scanner.Scan(); fmt.Printf(">>") {
 		line := scanner.Text()
 
-		prog, err := parser.New(s.New(line), parser.Pratt).ParseProgram()
+		prog, err := parser.New(s.New(line), parser.Pratt).Interactive().ParseProgram()
 		if err != nil {
 			fmt.Println(err)
 			continue

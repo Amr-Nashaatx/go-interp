@@ -10,6 +10,31 @@ import (
 
 func exec(s ast.Statement, env *environment) value.Value {
 	switch stmt := s.(type) {
+	case *ast.ForStatement:
+		loopEnv := env.inner()
+		if stmt.Init != nil {
+			exec(stmt.Init, loopEnv)
+		}
+		for stmt.Cond == nil || value.Truthy(eval(stmt.Cond, loopEnv)) {
+			exec(stmt.Body, loopEnv)
+			if stmt.Update == nil {
+				continue
+			}
+			exec(stmt.Update, loopEnv)
+		}
+		return value.Null
+	case *ast.IfStatement:
+		if value.Truthy(eval(stmt.Cond, env)) {
+			exec(stmt.Then, env.inner())
+		} else if stmt.ElseBranch != nil {
+			exec(stmt.ElseBranch, env.inner())
+		}
+		return value.Null
+	case *ast.WhileStatement:
+		for value.Truthy(eval(stmt.Cond, env)) {
+			exec(stmt.Body, env.inner())
+		}
+		return value.Null
 	case *ast.LetStatement:
 		val := eval(stmt.Value, env)
 		env.define(stmt.Name, val)
@@ -39,6 +64,25 @@ func eval(e ast.Expression, env *environment) value.Value {
 		return value.WrapNum(e.Value)
 	case *ast.NullLiteral:
 		return value.Null
+	case *ast.LogicalExpression:
+		switch e.Operator {
+		case "&&":
+			l := eval(e.Left, env)
+			if !value.Truthy(l) {
+				return value.False
+			}
+			r := eval(e.Right, env)
+			return value.WrapBool(value.Truthy(l) && value.Truthy(r))
+		case "||":
+			l := eval(e.Left, env)
+			if value.Truthy(l) {
+				return value.True
+			}
+			r := eval(e.Right, env)
+			return value.WrapBool(value.Truthy(l) || value.Truthy(r))
+		default:
+			panic(formatErr(e, fmt.Sprintf("unexpected operator %v", e.Operator)))
+		}
 	case *ast.BooleanLiteral:
 		if e.Value {
 			return value.True

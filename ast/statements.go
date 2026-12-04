@@ -118,3 +118,93 @@ func (blk *Block) String() string {
 	builder.Write([]byte(" }"))
 	return builder.String()
 }
+
+// --------------------
+type IfStatement struct {
+	Token      *token.Token
+	Cond       Expression
+	Then       *Block
+	ElseBranch Statement
+}
+
+func (ifStmt *IfStatement) statementNode() {}
+
+func (ifStmt *IfStatement) Anchor() *token.Token {
+	return ifStmt.Token
+}
+func (ifStmt *IfStatement) String() string {
+	var builder strings.Builder
+
+	builder.Write([]byte("if "))
+	builder.Write([]byte(ifStmt.Cond.String() + " "))
+	builder.Write([]byte(ifStmt.Then.String()))
+	if ifStmt.ElseBranch != nil {
+		builder.Write([]byte(" else "))
+		builder.Write([]byte(ifStmt.ElseBranch.String()))
+	}
+
+	return builder.String()
+}
+
+// -----------------------------
+type WhileStatement struct {
+	Token *token.Token
+	Cond  Expression
+	Body  *Block
+}
+
+func (whileStmt *WhileStatement) statementNode() {}
+
+func (whileStmt *WhileStatement) Anchor() *token.Token {
+	return whileStmt.Token
+}
+func (whileStmt *WhileStatement) String() string {
+	var builder strings.Builder
+
+	builder.Write([]byte("while "))
+	builder.Write([]byte(whileStmt.Cond.String() + " "))
+	builder.Write([]byte(whileStmt.Body.String()))
+
+	return builder.String()
+}
+
+// ---------------------------------
+type ForStatement struct {
+	Token  *token.Token
+	Init   Statement
+	Cond   Expression
+	Update Statement
+	Body   *Block
+}
+
+func (forStmt *ForStatement) statementNode() {}
+
+func (forStmt *ForStatement) Anchor() *token.Token {
+	return forStmt.Token
+}
+func (forStmt *ForStatement) String() string {
+	var builder strings.Builder
+
+	builder.Write([]byte("for "))
+	if forStmt.Init != nil {
+		builder.Write([]byte(forStmt.Init.String()))
+	} else {
+		builder.Write([]byte(";"))
+	}
+	if forStmt.Cond != nil {
+		builder.Write([]byte(" "))
+		builder.Write([]byte(forStmt.Cond.String()))
+		builder.Write([]byte(";"))
+	} else {
+		builder.Write([]byte(";"))
+	}
+	if forStmt.Update != nil {
+		builder.Write([]byte(" "))
+		update := strings.Trim(forStmt.Update.String(), ";")
+		builder.Write([]byte(update))
+	}
+	builder.Write([]byte(" "))
+	builder.Write([]byte(forStmt.Body.String()))
+
+	return builder.String()
+}

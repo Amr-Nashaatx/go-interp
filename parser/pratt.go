@@ -30,6 +30,11 @@ func (p *pratt) parseExpression(pars *Parser, minBindPow int) ast.Expression {
 		}
 		pars.consume()
 		right := p.parseExpression(pars, rbp)
+
+		if op.Lexeme == "&&" || op.Lexeme == "||" {
+			left = &ast.LogicalExpression{Left: left, Right: right, Operator: op.Lexeme, Token: op}
+			continue
+		}
 		left = &ast.InfixExpression{Left: left, Right: right, Operator: op.Lexeme, Token: op}
 	}
 
@@ -60,7 +65,7 @@ func (p *pratt) parsePrefix(pars *Parser) ast.Expression {
 		return exp
 	} else if pars.check(token.NEGATE) || pars.check(token.MINUS) {
 		tok := pars.consume()
-		return &ast.PrefixExpression{Token: tok, Operator: tok.Lexeme, Right: p.parseExpression(pars, 9)}
+		return &ast.PrefixExpression{Token: tok, Operator: tok.Lexeme, Right: p.parseExpression(pars, 13)}
 	} else {
 		panic(&diag.Error{Line: pars.next.Line, Col: pars.next.Col, Msg: "expected an expression, found " + describe(pars.next)})
 	}
@@ -83,6 +88,8 @@ func isInfixOp(op string) bool {
 		token.DIV:     true,
 		token.EQUAL:   true,
 		token.NOT_EQ:  true,
+		token.AND:     true,
+		token.OR:      true,
 	}
 
 	if _, ok := m[tok]; ok {
@@ -97,14 +104,18 @@ func (p *pratt) bindingPower(opType string) (int, int) {
 		panic(fmt.Sprintf("expected an operator, found: %v", op))
 	}
 	switch op {
-	case token.EQUAL, token.NOT_EQ:
+	case token.OR:
 		return 1, 2
-	case token.GREATER, token.LESS, token.LTE, token.GTE:
+	case token.AND:
 		return 3, 4
-	case token.PLUS, token.MINUS:
+	case token.EQUAL, token.NOT_EQ:
 		return 5, 6
-	case token.MULTIP, token.DIV:
+	case token.GREATER, token.LESS, token.LTE, token.GTE:
 		return 7, 8
+	case token.PLUS, token.MINUS:
+		return 9, 10
+	case token.MULTIP, token.DIV:
+		return 11, 12
 	default:
 		panic(fmt.Sprintf("cannot parse operator %v", op))
 	}
