@@ -30,7 +30,9 @@ func (interp *Interpreter) Run(prog *ast.Program) (v value.Value, e error) {
 
 	result := value.Null
 	for _, stmt := range prog.Statements {
-		result = exec(stmt, interp.globals)
+		// The parser rejects a return outside a function, so the signal is
+		// always normal here.
+		result, _ = exec(stmt, interp.globals)
 	}
 
 	return result, nil

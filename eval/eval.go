@@ -8,53 +8,78 @@ import (
 	"github.com/Amr-Nashaatx/go-interp/value"
 )
 
-func exec(s ast.Statement, env *environment) value.Value {
+// signal says how a statement finished.
+type signal int
+
+const (
+	// normal: the statement ran to its end, and the next one should run.
+	normal signal = iota
+	// returning: a return ran somewhere inside the statement. Every
+	// enclosing statement stops at once and passes the value up, until the
+	// call that is running the function body takes it as the call's result.
+	returning
+)
+
+// exec runs s in env. It gives the statement's value and how it finished.
+//
+// When the signal is normal, the value is what the REPL shows: the value of
+// an expression statement, null for everything else. When the signal is
+// returning, a return ran inside s and the value is the function's result;
+// the caller must stop running statements and pass both results up.
+func exec(s ast.Statement, env *environment) (value.Value, signal) {
 	switch stmt := s.(type) {
 	case *ast.ForStatement:
 		loopEnv := env.inner()
 		if stmt.Init != nil {
-			exec(stmt.Init, loopEnv)
+			exec(stmt.Init, loopEnv) // a let or an assignment: never returning
 		}
 		for stmt.Cond == nil || value.Truthy(eval(stmt.Cond, loopEnv)) {
-			exec(stmt.Body, loopEnv)
+			if v, sig := exec(stmt.Body, loopEnv); sig == returning {
+				return v, sig
+			}
 			if stmt.Update == nil {
 				continue
 			}
-			exec(stmt.Update, loopEnv)
+			exec(stmt.Update, loopEnv) // an assignment: never returning
 		}
-		return value.Null
+		return value.Null, normal
 	case *ast.IfStatement:
 		if value.Truthy(eval(stmt.Cond, env)) {
-			exec(stmt.Then, env.inner())
+			return exec(stmt.Then, env.inner())
 		} else if stmt.ElseBranch != nil {
-			exec(stmt.ElseBranch, env.inner())
+			return exec(stmt.ElseBranch, env.inner())
 		}
-		return value.Null
+		return value.Null, normal
 	case *ast.WhileStatement:
 		for value.Truthy(eval(stmt.Cond, env)) {
-			exec(stmt.Body, env.inner())
+			if v, sig := exec(stmt.Body, env.inner()); sig == returning {
+				return v, sig
+			}
 		}
-		return value.Null
-
+		return value.Null, normal
+	case *ast.ReturnStatement:
+		return eval(stmt.Value, env), returning
 	case *ast.LetStatement:
 		val := eval(stmt.Value, env)
 		env.define(stmt.Name, val)
-		return value.Null
+		return value.Null, normal
 	case *ast.ExpressionStatement:
-		return eval(stmt.Value, env)
+		return eval(stmt.Value, env), normal
 	case *ast.AssignStatement:
 		val := eval(stmt.Value, env)
 		ok := env.assign(stmt.Target.Name, val)
 		if !ok {
 			panic(&diag.Error{Line: stmt.Anchor().Line, Col: stmt.Anchor().Col, Msg: fmt.Sprintf("undefined variable %v", stmt.Target.Name)})
 		}
-		return value.Null
+		return value.Null, normal
 	case *ast.Block:
 		inner := env.inner()
 		for _, innerStmt := range stmt.Statements {
-			exec(innerStmt, inner)
+			if v, sig := exec(innerStmt, inner); sig == returning {
+				return v, sig
+			}
 		}
-		return value.Null
+		return value.Null, normal
 	}
 	panic(fmt.Sprintf("internal error: eval: unhandled %T", s))
 }
@@ -144,9 +169,11 @@ func call(e ast.Expression, env *environment) value.Value {
 		callEnv.define(param.Lexeme, args[i])
 	}
 	for _, stmt := range funcObj.body.Statements {
-		exec(stmt, callEnv)
+		if v, sig := exec(stmt, callEnv); sig == returning {
+			return v // the return stops here: the caller sees a plain value
+		}
 	}
-	return value.Null
+	return value.Null // the body ran to its end without a return
 }
 
 func formatErr(e ast.Expression, msg string) *diag.Error {
