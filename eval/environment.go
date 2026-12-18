@@ -18,8 +18,12 @@ func (env *environment) inner() *environment {
 	return newEnvironment(env)
 }
 
-func (env *environment) define(name string, v value.Value) {
+func (env *environment) define(name string, v value.Value) bool {
+	if _, exists := env.envMap[name]; exists {
+		return true
+	}
 	env.envMap[name] = v
+	return false
 }
 
 func (env *environment) get(name string) (value.Value, bool) {

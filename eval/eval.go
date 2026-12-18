@@ -61,7 +61,15 @@ func exec(s ast.Statement, env *environment) (value.Value, signal) {
 		return eval(stmt.Value, env), returning
 	case *ast.LetStatement:
 		val := eval(stmt.Value, env)
-		env.define(stmt.Name, val)
+		isDup := env.define(stmt.Name, val)
+		if isDup {
+			panic(
+				&diag.Error{
+					Line: stmt.Anchor().Line,
+					Col:  stmt.Anchor().Col,
+					Msg:  fmt.Sprintf("%v is already defined in this scope", stmt.Name),
+				})
+		}
 		return value.Null, normal
 	case *ast.ExpressionStatement:
 		return eval(stmt.Value, env), normal
