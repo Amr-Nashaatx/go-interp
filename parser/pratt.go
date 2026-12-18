@@ -20,6 +20,13 @@ func (p *pratt) parseExpression(pars *Parser, minBindPow int) ast.Expression {
 
 	for {
 		op := pars.peek()
+		if op.Lexeme == "(" {
+			if 15 < minBindPow {
+				break
+			}
+			left = p.parseCall(pars, left)
+			continue
+		}
 		if !isInfixOp(op.Lexeme) {
 			break
 		}
@@ -41,6 +48,22 @@ func (p *pratt) parseExpression(pars *Parser, minBindPow int) ast.Expression {
 	return left
 }
 
+func (p *pratt) parseCall(pars *Parser, callee ast.Expression) ast.Expression {
+	tok := pars.consume()
+	var args []ast.Expression
+	if !pars.check(token.RIGHT_PAREN) {
+		for {
+			args = append(args, p.parseExpression(pars, 0))
+			if !pars.check(token.COMMA) {
+				break
+			}
+			pars.consume()
+		}
+	}
+	pars.require(token.RIGHT_PAREN)
+	return &ast.FunctionCall{Token: tok, Callee: callee, Args: args}
+}
+
 func (p *pratt) parsePrefix(pars *Parser) ast.Expression {
 	if pars.check(token.NUMBER) {
 		tok := pars.consume()
@@ -49,6 +72,10 @@ func (p *pratt) parsePrefix(pars *Parser) ast.Expression {
 
 	} else if pars.check(token.NULL) {
 		return &ast.NullLiteral{Token: pars.consume()}
+	} else if pars.check(token.FUNC) {
+		tok := pars.consume()
+		return pars.functionLiteral(tok)
+
 	} else if pars.check(token.TRUE) || pars.check(token.FALSE) {
 		tok := pars.consume()
 		if tok.Lexeme == "true" {

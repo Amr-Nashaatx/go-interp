@@ -19,7 +19,6 @@ func TestParseProgram(t *testing.T) {
 		want string
 	}{
 		{"let x = 1 + 2;", "let x = (1 + 2);\n"},
-		{"return x;", "return x;\n"},
 		{"x; { let y = x; { y; } }", "x;\n{ let y = x; { y; } }\n"},
 		{"{ }", "{ }\n"},
 		{"", ""},
@@ -65,9 +64,9 @@ func TestParseProgramError(t *testing.T) {
 		wantProg string
 	}{
 		{src: "let x = 1;", wantErr: "", wantProg: "let x = 1;\n"},
-		{src: "let x = 1 + ;\n{ let = 2; x; }\nreturn x;",
+		{src: "let x = 1 + ;\n{ let = 2; x; }\nx;",
 			wantErr:  "1:13: expected an expression, found \";\"\n2:7: expected IDENT, found \"=\"",
-			wantProg: "{ x; }\nreturn x;\n"},
+			wantProg: "{ x; }\nx;\n"},
 		{src: "let x 1;", wantErr: "1:7: expected ASSIGN, found \"1\"", wantProg: ""},
 		{src: "x", wantErr: "1:2: expected SEMICOLON, found end of input", wantProg: ""},
 		{src: "1 2;", wantErr: "1:3: expected SEMICOLON, found \"2\"", wantProg: ""},

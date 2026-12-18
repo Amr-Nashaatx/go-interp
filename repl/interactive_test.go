@@ -42,7 +42,6 @@ func TestInteractiveErrors(t *testing.T) {
 	}{
 		{"assign", "x = 1", true, "1:6: expected SEMICOLON, found end of input"},
 		{"let", "let x = 1", true, "1:10: expected SEMICOLON, found end of input"},
-		{"return", "return x", true, "1:9: expected SEMICOLON, found end of input"},
 		{"not-last", "1 2", true, `1:3: expected SEMICOLON, found "2"`},
 		{"in-block", "{ x }", true, `1:5: expected SEMICOLON, found "}"`},
 		{"file-mode", "1 + 2", false, "1:6: expected SEMICOLON, found end of input"},

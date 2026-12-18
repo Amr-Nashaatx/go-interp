@@ -139,3 +139,60 @@ func (le *LogicalExpression) String() string {
 
 	return builder.String()
 }
+
+// ----------------------------------
+type FunctionLiteral struct {
+	Token  *token.Token
+	Params []*token.Token
+	Body   Block
+}
+
+func (fl *FunctionLiteral) expressionNode() {}
+func (fl *FunctionLiteral) Anchor() *token.Token {
+	return fl.Token
+}
+func (fl *FunctionLiteral) String() string {
+	var builder strings.Builder
+
+	builder.WriteString("fn(")
+	if len(fl.Params) > 0 {
+		builder.WriteString(fl.Params[0].Lexeme)
+		for i := 1; i < len(fl.Params); i++ {
+			builder.WriteString(", ")
+			builder.WriteString(fl.Params[i].Lexeme)
+		}
+	}
+	builder.WriteString(")")
+	builder.WriteString(" ")
+	builder.WriteString(fl.Body.String())
+
+	return builder.String()
+}
+
+// -----------------------------------
+type FunctionCall struct {
+	Token  *token.Token
+	Callee Expression
+	Args   []Expression
+}
+
+func (fc *FunctionCall) expressionNode() {}
+func (fc *FunctionCall) Anchor() *token.Token {
+	return fc.Token
+}
+func (fc *FunctionCall) String() string {
+	var builder strings.Builder
+
+	builder.WriteString(fc.Callee.String())
+	builder.WriteString("(")
+	if len(fc.Args) > 0 {
+		builder.WriteString(fc.Args[0].String())
+		for i := 1; i < len(fc.Args); i++ {
+			builder.WriteString(", ")
+			builder.WriteString(fc.Args[i].String())
+		}
+	}
+	builder.WriteString(")")
+
+	return builder.String()
+}

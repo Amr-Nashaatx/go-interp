@@ -1,32 +1,38 @@
 package value
 
-import "strconv"
+import (
+	"strconv"
+)
 
 type Type string
 
 type Tag uint8
 
 const (
-	NumberType  Type = "number"
-	BooleanType Type = "boolean"
-	NullType    Type = "null"
+	NumberType   Type = "number"
+	BooleanType  Type = "boolean"
+	NullType     Type = "null"
+	FunctionType Type = "function"
 )
 
 const (
 	null Tag = iota
 	number
 	boolean
+	function
 )
 
 var tagToType = map[Tag]Type{
-	null:    NullType,
-	number:  NumberType,
-	boolean: BooleanType,
+	null:     NullType,
+	number:   NumberType,
+	boolean:  BooleanType,
+	function: FunctionType,
 }
 
 type Value struct {
 	tag     Tag
 	payload float64
+	obj     Object
 }
 
 var True = Value{
@@ -44,6 +50,11 @@ var Null = Value{
 	payload: 0,
 }
 
+type Object interface {
+	Type() Type
+	String() string
+}
+
 func (v Value) Type() Type {
 	return tagToType[v.tag]
 }
@@ -59,6 +70,8 @@ func (v Value) String() string {
 		case 1:
 			return "true"
 		}
+	case function:
+		return v.obj.String()
 	case null:
 		return "null"
 	}
@@ -76,6 +89,13 @@ func WrapBool(b bool) Value {
 	return Value{tag: boolean, payload: float64(payload)}
 }
 
+func WrapObj(o Object) Value {
+	return Value{tag: 3, obj: o}
+}
+
+func UnwrapObj(v Value) Object {
+	return v.obj
+}
 func UnwrapNum(v Value) (float64, bool) {
 	if v.tag == number {
 		return v.payload, true
@@ -100,7 +120,8 @@ func Equal(a, b Value) bool {
 		return x1 == x2
 	case boolean:
 		return a.payload == b.payload
-
+	case function:
+		return a.obj == b.obj
 	case null:
 		return true
 	}

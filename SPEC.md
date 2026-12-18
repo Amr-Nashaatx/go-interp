@@ -136,6 +136,7 @@ more", "one or more" and "optional". Rules marked `(planned)` aren't built yet.
 program     → statement* EOF ;
 
 statement   → letStmt
+            | fnDecl                                         (planned)
             | assignStmt
             | ifStmt
             | whileStmt
@@ -145,6 +146,7 @@ statement   → letStmt
             | exprStmt ;
 
 letStmt     → "let" IDENT "=" expression ";" ;
+fnDecl      → "fn" IDENT "(" parameters? ")" block ;         (planned)
 assignStmt  → target "=" expression ";" ;
 target      → IDENT | "(" target ")" ;
 ifStmt      → "if" expression block
@@ -196,6 +198,11 @@ How to read it:
   operand, it is subtraction.
 - **`{` at the start of a statement always opens a block**, so a statement can't begin with a
   hash literal.
+- **`fn` at the start of a statement always begins a declaration**, so a name must follow it.
+  `fn() { }();` there is a syntax error, `1:3: expected IDENT, found "("`. Write
+  `(fn() { })();`. One token of lookahead is enough to tell the two uses of `fn` apart.
+- **Parameters** must have different names. `fn(a, a) { }` is a syntax error at the second `a`:
+  `duplicate parameter a`.
 - **Assignment:** a statement that starts with a name followed by `=` is an assignment. Assignment
   is a statement, not an expression, so `a = b = 1;` is a syntax error.
 - **Semicolons:** simple statements end with `;`, and a closing `}` takes none.
@@ -229,7 +236,8 @@ How to read it:
 
 Operands are evaluated left to right, before the operator is applied. Both operands are evaluated
 before either is checked, so `true + (1 + false)` reports the inner `+`, not the outer one. A call
-evaluates the function first, then its arguments from left to right.
+evaluates the function first, then its arguments from left to right, and only then checks that
+it has a function with the right number of arguments.
 
 | Operator | Operands | Result |
 |---|---|---|
@@ -250,8 +258,10 @@ a boolean with a number.
 ## 7. Statements and scope
 
 - **`let name = value;`** evaluates `value`, then creates `name` in the current block. If the block
-  already has a `name`, the new one replaces it, so `let a = 1; let a = 2;` is allowed. That keeps
-  the REPL convenient.
+  already has a `name`, that is a runtime error at the start of the statement:
+  `1:12: a is already defined in this scope`. An inner block may still shadow an outer name. The
+  REPL gets no exception: its globals stay between lines, so `let x = 2;` after `let x = 1;` fails
+  there too. Use `x = 2;` to change `x`.
 - **`name = value;`** evaluates `value`, then changes the nearest enclosing variable with
   that name. It never creates a variable: assigning to a name with no variable in scope is a
   runtime error. Only a name can be assigned to, and parentheses around it are allowed: `(x) = 1;`
@@ -298,11 +308,20 @@ add(1, 2);   // 3
 
 - `fn(parameters) { body }` is an expression whose value is a function. A function has no name of
   its own; `let` gives it one.
+- **`fn name(parameters) { body }`** at the start of a statement declares a function. It means
+  exactly `let name = fn(parameters) { body };`, so it follows `let`'s rules: the name exists from
+  that statement on, in the current block, and declaring it again in the same block is an error.
+  No `;` follows the body.
 - A call runs the body in a new scope, with each parameter bound to its argument. Calling something
-  that isn't a function, or passing the wrong number of arguments, is a runtime error.
+  that isn't a function, or passing the wrong number of arguments, is a runtime error at the `(`:
+  `expected a function, found number`, `expected 1 argument, found 2`. A function prints as `<fn>`.
+- The new scope sits inside the scope the function was created in, not the caller's.
 - `return value;` ends the call with that value. A function that reaches the end of its body
-  returns `null`, and a `return` outside any function is an error.
-- Parameters are ordinary variables, and they can be assigned.
+  returns `null`. A `return` outside any function body is a syntax error, reported at the
+  keyword before the program runs: `1:1: return outside a function`.
+- Parameters are ordinary variables, and they can be assigned. The parameters and the top level
+  of the body share one scope, so `fn(a) { let a = 2; }` is the redeclaration error. A block inside
+  the body may shadow a parameter.
 - A function body runs only when the function is called. So a function can use the variable it is
   being assigned to: that is how `fib` calls itself.
 - **Closures:** a function keeps the scope it was created in, and it can use that scope's variables
@@ -447,8 +466,10 @@ sections to match.
    yet.
 2. **What `&&` and `||` return.** Settled: always `true` or `false`. The alternative was to return
    whichever operand decided the result, which makes `name || "anonymous"` work.
-3. **`let` twice in the same block.** Settled: allowed, and the second replaces the first. See
-   [Statements and scope](#7-statements-and-scope).
+3. **`let` twice in the same block.** Settled: a runtime error, in the REPL too (changed on
+   2026-12-15; it used to replace the first). See [Statements and scope](#7-statements-and-scope).
+   Catching it before the program runs needs the parser to track scopes. That is deferred to the
+   bytecode compiler, which tracks scopes anyway.
 4. **Arrays.** Proposed: they never change, and `push` returns a new array. The alternative is
    arrays that change, with `a[i] = x;` and a `push` that modifies the array in place.
 5. **`==` on arrays and hashes.** Proposed: identity (the same object). The alternative is equal

@@ -27,7 +27,8 @@ type Parser struct {
 	strategy  Strategy
 	errorList diag.ErrorList
 
-	i bool
+	i         bool
+	callDepth int
 }
 
 func (p *Parser) Interactive() *Parser {
@@ -84,7 +85,7 @@ func (p *Parser) synchronise() {
 		}
 		if p.check(token.LET) || p.check(token.RETURN) ||
 			p.check(token.L_CURL_BRACE) || p.check(token.R_CURL_BRACE) ||
-			p.check(token.WHILE) || p.check(token.IFCOND) || p.check(token.FOR) {
+			p.check(token.WHILE) || p.check(token.IFCOND) || p.check(token.FOR) || p.check(token.FUNC) {
 			return
 		}
 		last = p.consume()
@@ -118,6 +119,8 @@ func (p *Parser) statement() (s ast.Statement) {
 		s = nil
 	}()
 	switch tok.Type {
+	case token.FUNC:
+		return p.functionDeclaration()
 	case token.LET:
 		return p.letStatement()
 	case token.FOR:
@@ -135,6 +138,11 @@ func (p *Parser) statement() (s ast.Statement) {
 	}
 }
 
+func (p *Parser) functionDeclaration() ast.Statement {
+	tok := p.consume()
+	ident := p.require(token.IDENT)
+	return &ast.LetStatement{Token: tok, Name: ident.Lexeme, Value: p.functionLiteral(tok)}
+}
 func (p *Parser) let() ast.Statement {
 	tok := p.consume()
 	ident := p.require(token.IDENT)
@@ -150,6 +158,9 @@ func (p *Parser) letStatement() ast.Statement {
 }
 
 func (p *Parser) returnStatement() ast.Statement {
+	if p.callDepth == 0 {
+		p.fail("return outside a function")
+	}
 	tok := p.consume() // RETURN keyword
 	value := p.strategy.expression(p)
 	p.require(token.SEMICOLON)
@@ -173,6 +184,33 @@ func (p *Parser) ifStatement() ast.Statement {
 	}
 
 	return &ast.IfStatement{Token: tok, Cond: cond, Then: then, ElseBranch: elseBranch}
+}
+
+func (pars *Parser) functionLiteral(fn *token.Token) ast.Expression {
+	pars.require(token.LEFT_PAREN)
+	var params []*token.Token
+	paramsSet := make(map[string]bool)
+	if !pars.check(token.RIGHT_PAREN) {
+		for {
+			if ok := paramsSet[pars.peek().Lexeme]; ok {
+				pars.fail(fmt.Sprintf("duplicate parameter %v", pars.peek().Lexeme))
+			}
+			param := pars.require(token.IDENT)
+			paramsSet[param.Lexeme] = true
+			params = append(params, param)
+			if !pars.check(token.COMMA) {
+				break
+			}
+			pars.consume()
+		}
+	}
+	pars.require(token.RIGHT_PAREN)
+	pars.callDepth += 1
+	defer func() {
+		pars.callDepth -= 1
+	}()
+	blk := pars.block()
+	return &ast.FunctionLiteral{Token: fn, Params: params, Body: *blk}
 }
 
 func (p *Parser) whileStatement() ast.Statement {

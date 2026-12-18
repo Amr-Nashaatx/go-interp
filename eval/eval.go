@@ -35,6 +35,7 @@ func exec(s ast.Statement, env *environment) value.Value {
 			exec(stmt.Body, env.inner())
 		}
 		return value.Null
+
 	case *ast.LetStatement:
 		val := eval(stmt.Value, env)
 		env.define(stmt.Name, val)
@@ -83,6 +84,8 @@ func eval(e ast.Expression, env *environment) value.Value {
 		default:
 			panic(formatErr(e, fmt.Sprintf("unexpected operator %v", e.Operator)))
 		}
+	case *ast.FunctionCall:
+		return call(e, env)
 	case *ast.BooleanLiteral:
 		if e.Value {
 			return value.True
@@ -95,7 +98,8 @@ func eval(e ast.Expression, env *environment) value.Value {
 			panic(formatErr(e, fmt.Sprintf("undefined variable %v", e.Name)))
 		}
 		return v
-
+	case *ast.FunctionLiteral:
+		return value.WrapObj(&function{params: e.Params, body: &e.Body, env: env})
 	case *ast.PrefixExpression:
 		r := eval(e.Right, env)
 		v, err := prefix(e.Operator, r)
@@ -114,6 +118,35 @@ func eval(e ast.Expression, env *environment) value.Value {
 		return v
 	}
 	panic(fmt.Sprintf("internal error: eval: unhandled expression %T", e))
+}
+
+func call(e ast.Expression, env *environment) value.Value {
+	call, _ := e.(*ast.FunctionCall)
+	f := eval(call.Callee, env)
+	var args []value.Value
+	for _, arg := range call.Args {
+		args = append(args, eval(arg, env))
+	}
+	if f.Type() != value.FunctionType {
+		panic(formatErr(e, fmt.Sprintf("expected a function, found %v", f.Type())))
+	}
+	funcObj := value.UnwrapObj(f).(*function)
+	if len(call.Args) != len(funcObj.params) {
+		plural := len(funcObj.params) > 1 || len(funcObj.params) == 0
+		s := ""
+		if plural {
+			s = "s"
+		}
+		panic(formatErr(e, fmt.Sprintf("expected %v argument%v, found %v", len(funcObj.params), s, len(call.Args))))
+	}
+	callEnv := newEnvironment(funcObj.env)
+	for i, param := range funcObj.params {
+		callEnv.define(param.Lexeme, args[i])
+	}
+	for _, stmt := range funcObj.body.Statements {
+		exec(stmt, callEnv)
+	}
+	return value.Null
 }
 
 func formatErr(e ast.Expression, msg string) *diag.Error {
